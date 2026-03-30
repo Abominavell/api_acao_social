@@ -21,7 +21,7 @@ import dj_database_url
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Carrega .env na raiz do projeto (não versionado). No Render use variáveis do painel.
+# Carrega .env na raiz do projeto (não versionado).
 load_dotenv(BASE_DIR / '.env')
 
 
@@ -51,7 +51,7 @@ ALLOWED_HOSTS = [
     h.strip()
     for h in os.environ.get(
         'ALLOWED_HOSTS',
-        '127.0.0.1,localhost,.onrender.com',
+        '127.0.0.1,localhost',
     ).split(',')
     if h.strip()
 ]
@@ -106,7 +106,7 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
-# Local: SQLite. Produção (Render): variável DATABASE_URL do PostgreSQL.
+# Local: SQLite. Produção: variável DATABASE_URL do PostgreSQL.
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
@@ -121,6 +121,17 @@ if _database_url:
         conn_max_age=600,
         ssl_require=_env_bool('DATABASE_SSL_REQUIRE', True),
     )
+elif os.environ.get('DB_NAME', '').strip():
+    # cPanel/common hosting: configuração por variáveis separadas.
+    DATABASES['default'] = {
+        'ENGINE': os.environ.get('DB_ENGINE', 'django.db.backends.postgresql').strip(),
+        'NAME': os.environ.get('DB_NAME', '').strip(),
+        'USER': os.environ.get('DB_USER', '').strip(),
+        'PASSWORD': os.environ.get('DB_PASSWORD', '').strip(),
+        'HOST': os.environ.get('DB_HOST', 'localhost').strip(),
+        'PORT': os.environ.get('DB_PORT', '5432').strip(),
+        'CONN_MAX_AGE': int(os.environ.get('DB_CONN_MAX_AGE', '600')),
+    }
 
 
 # Password validation
@@ -168,12 +179,11 @@ STORAGES = {
     },
 }
 
-_on_render = os.environ.get('RENDER', '').lower() == 'true'
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-    SECURE_SSL_REDIRECT = _env_bool('SECURE_SSL_REDIRECT', _on_render)
-    SESSION_COOKIE_SECURE = _env_bool('SESSION_COOKIE_SECURE', _on_render)
-    CSRF_COOKIE_SECURE = _env_bool('CSRF_COOKIE_SECURE', _on_render)
+    SECURE_SSL_REDIRECT = _env_bool('SECURE_SSL_REDIRECT', True)
+    SESSION_COOKIE_SECURE = _env_bool('SESSION_COOKIE_SECURE', True)
+    CSRF_COOKIE_SECURE = _env_bool('CSRF_COOKIE_SECURE', True)
 
 CSRF_TRUSTED_ORIGINS = [
     o.strip()
@@ -197,22 +207,14 @@ SIMPLE_JWT = {
 
 if DEBUG:
     CORS_ALLOW_ALL_ORIGINS = True
-    CORS_ALLOWED_ORIGIN_REGEXES = []
 else:
     CORS_ALLOW_ALL_ORIGINS = False
     _cors = os.environ.get('CORS_ALLOWED_ORIGINS', '').strip()
     CORS_ALLOWED_ORIGINS = [
         o.strip() for o in _cors.split(',') if o.strip()
     ]
-    # Atalho no Render: libera qualquer https://*.onrender.com (front + previews).
-    # Defina CORS_REGEX_RENDER=true só se não puder fixar CORS_ALLOWED_ORIGINS com a origem exata.
-    CORS_ALLOWED_ORIGIN_REGEXES = []
-    if _env_bool('CORS_REGEX_RENDER', False):
-        CORS_ALLOWED_ORIGIN_REGEXES = [
-            r'^https://[a-zA-Z0-9_-]+\.onrender\.com$',
-        ]
 
-# Upload em lote (Excel). Padrão 2,5 MB do Django gera 413; Render/proxy também precisam aceitar o corpo.
+# Upload em lote (Excel). Padrão 2,5 MB do Django gera 413 em arquivos maiores.
 DATA_UPLOAD_MAX_MEMORY_SIZE = int(
     os.environ.get('DATA_UPLOAD_MAX_MEMORY_SIZE', str(50 * 1024 * 1024))
 )

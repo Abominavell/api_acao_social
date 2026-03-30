@@ -9,7 +9,7 @@ User = get_user_model()
 class Command(BaseCommand):
     help = (
         "Cria um superusuário a partir das variáveis de ambiente se ainda não existir "
-        "nenhum usuário (útil no Render sem Shell). "
+        "nenhum usuário (útil em hospedagens sem shell interativo). "
         "Defina BOOTSTRAP_SUPERUSER_USERNAME e BOOTSTRAP_SUPERUSER_PASSWORD."
     )
 

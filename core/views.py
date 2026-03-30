@@ -129,7 +129,7 @@ class ColaboradorViewSet(viewsets.ModelViewSet):
         cpfs_importados = set()
 
         # Evita N× recalcular_vagas_todas_acoes() (percorre todos os DataProjeto a cada linha),
-        # o que estoura timeout no Render/Gunicorn em importações médias.
+        # o que pode estourar timeout do servidor em importações médias.
         post_save.disconnect(recalculate_targets_on_colaborador_save, sender=Colaborador)
         try:
             for row_num in range(2, ws.max_row + 1):
